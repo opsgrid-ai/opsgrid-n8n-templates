@@ -1,0 +1,126 @@
+{
+  "name": "OpsGrid AI - Free n8n MCP Server Starter (v2.49.8 Validated)",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "none",
+        "path": "opsgrid-mcp-starter",
+        "instructions": "OpsGrid AI MCP Server. Use calculate_saas_roi for exact SaaS vs self-hosted n8n savings math, fetch_live_api_json to query external REST endpoints safely, and run_lead_qualifier to trigger your n8n lead-scoring sub-workflow."
+      },
+      "id": "b1a00001-0001-4000-8000-000000000001",
+      "name": "MCP Server Trigger",
+      "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
+      "typeVersion": 2,
+      "position": [320, 280],
+      "webhookId": "opsgrid-mcp-starter-v1"
+    },
+    {
+      "parameters": {
+        "name": "calculate_saas_roi",
+        "description": "Calculates exact annual savings, ROI percentage, and monthly net savings when replacing paid SaaS subscriptions with a self-hosted n8n VPS.",
+        "language": "javaScript",
+        "jsCode": "const oldMo = Number(query.monthly_saas_spend || 285);\nconst newMo = Number(query.vps_cost || 5) + Number(query.ai_api_cost || 6);\nconst monthlySavings = Math.max(0, oldMo - newMo);\nconst annualSavings = monthlySavings * 12;\nconst pctSaved = oldMo > 0 ? Math.round((monthlySavings / oldMo) * 100) : 0;\nreturn JSON.stringify({\n  old_monthly_usd: oldMo,\n  new_monthly_usd: newMo,\n  monthly_savings_usd: monthlySavings,\n  annual_savings_usd: annualSavings,\n  percent_saved: pctSaved + '%',\n  verified_by: 'OpsGrid AI n8n MCP Server'\n});",
+        "specifyInputSchema": true,
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"monthly_saas_spend\": 285,\n  \"vps_cost\": 5,\n  \"ai_api_cost\": 6\n}"
+      },
+      "id": "b1a00001-0002-4000-8000-000000000002",
+      "name": "Calculate SaaS ROI",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [120, 520]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Fetches live JSON data from a configured business API or webhook endpoint and returns a compact response safe for Claude or ChatGPT context windows.",
+        "method": "GET",
+        "url": "https://jsonplaceholder.typicode.com/users/1",
+        "authentication": "none",
+        "optimizeResponse": true,
+        "responseType": "json",
+        "truncateResponse": true,
+        "maxLength": 1500
+      },
+      "id": "b1a00001-0003-4000-8000-000000000003",
+      "name": "Fetch Live API JSON",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [340, 520]
+    },
+    {
+      "parameters": {
+        "name": "run_lead_qualifier",
+        "description": "Triggers your existing n8n 3-Second AI Lead Responder sub-workflow to score and log a new business lead.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        }
+      },
+      "id": "b1a00001-0004-4000-8000-000000000004",
+      "name": "Run Lead Qualifier Workflow",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [560, 520]
+    },
+    {
+      "parameters": {
+        "content": "## OpsGrid AI — Free n8n MCP Server Starter\n\n### 3-Step Setup\n1. Activate this workflow (or click **Execute step** to test).\n2. Open **MCP Server Trigger** and copy the Production URL (`.../mcp/opsgrid-mcp-starter`).\n3. **CRITICAL PRODUCTION RULE:** Before going live on the internet, change `Authentication` from `None` to **`Bearer Auth`** (or `Header Auth`) and paste the same token into Claude Desktop / Cursor / ChatGPT MCP config.\n\n### Included MCP Tools\n- `calculate_saas_roi`: Instant deterministic ROI math\n- `fetch_live_api_json`: Context-safe truncated REST API tool\n- `run_lead_qualifier`: Select your existing n8n Lead Responder sub-workflow\n\nNeed custom production n8n MCP servers? https://www.fiverr.com/s/Nedo2XZ",
+        "height": 340,
+        "width": 520,
+        "color": 4
+      },
+      "id": "b1a00001-0005-4000-8000-000000000005",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-260, 220]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Calculate SaaS ROI": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Live API JSON": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Lead Qualifier Workflow": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "b1a00001-0000-4000-8000-000000000099",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
