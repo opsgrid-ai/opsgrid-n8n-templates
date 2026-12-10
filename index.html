@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpsGrid AI — 9 Production-Hardened Free n8n Blueprints (n8n 2.49.8)</title>
+  <meta name="description" content="Download 9 compiler-validated native n8n 2.49.8 workflows with HTTP 401 webhook auth, idempotency keys, anti-hallucination RAG gates, and Error Trigger alerts." />
+  <style>
+    :root {
+      --bg: #050a14;
+      --surface: #0b1324;
+      --card: rgba(15, 23, 42, 0.92);
+      --border: rgba(148, 163, 184, 0.18);
+      --cyan: #00e5ff;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --coral: #ff4d6d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(0, 229, 255, 0.12), transparent 36%),
+        radial-gradient(circle at 88% 15%, rgba(16, 185, 129, 0.12), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1140px; margin: 0 auto; padding: 32px 20px 64px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 20px; letter-spacing: -0.02em; }
+    .brand-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 14px var(--emerald); }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 10px; }
+    .pill-link {
+      padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.7); font-size: 13px; font-weight: 600; color: #cbd5e1;
+      transition: 0.18s ease;
+    }
+    .pill-link:hover { border-color: var(--cyan); color: #ffffff; }
+    .hero { padding: 48px 0 36px; text-align: center; }
+    .badge {
+      display: inline-block; padding: 6px 14px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.45);
+      color: var(--emerald); font-size: 12px; font-weight: 800; letter-spacing: 0.06em;
+    }
+    h1 {
+      margin: 18px auto 14px; max-width: 860px; font-size: clamp(32px, 5vw, 54px);
+      font-weight: 900; line-height: 1.06; letter-spacing: -0.03em;
+    }
+    h1 span { color: var(--cyan); }
+    .hero p { max-width: 720px; margin: 0 auto 28px; color: var(--muted); font-size: 17px; }
+    .hero-ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px;
+      border-radius: 10px; font-weight: 800; font-size: 14px; cursor: pointer; transition: 0.18s ease;
+    }
+    .btn-primary { background: var(--emerald); color: #03140d; }
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-cyan { background: rgba(0, 229, 255, 0.14); border: 1px solid var(--cyan); color: var(--cyan); }
+    .btn-cyan:hover { background: rgba(0, 229, 255, 0.22); }
+    .btn-ghost { background: rgba(15, 23, 42, 0.9); border: 1px solid var(--border); color: #e2e8f0; }
+    .btn-ghost:hover { border-color: var(--amber); color: #ffffff; }
+
+    .controls {
+      margin: 28px 0 24px; display: flex; flex-wrap: wrap; gap: 12px;
+      align-items: center; justify-content: space-between;
+    }
+    .filter-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filter-btn {
+      padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .filter-btn.active { background: rgba(0, 229, 255, 0.16); border-color: var(--cyan); color: #ffffff; }
+    .search-box {
+      padding: 9px 14px; min-width: 240px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: #ffffff; font-size: 14px; outline: none;
+    }
+    .search-box:focus { border-color: var(--cyan); }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+      transition: 0.2s ease;
+    }
+    .card:hover { border-color: rgba(0, 229, 255, 0.45); transform: translateY(-2px); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .cat-tag {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
+      padding: 4px 10px; border-radius: 999px; background: rgba(0, 229, 255, 0.12); color: var(--cyan);
+    }
+    .pass-tag { font-size: 11px; font-weight: 800; color: var(--emerald); }
+    .card h3 { margin: 0; font-size: 19px; line-height: 1.25; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    .folder-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #cbd5e1; }
+    .card-actions { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 6px; }
+    .card-actions a {
+      flex: 1; text-align: center; padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 700;
+    }
+    .dl-btn { background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.5); color: var(--emerald); }
+    .dl-btn:hover { background: rgba(16, 185, 129, 0.26); }
+    .yt-btn { background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); color: #f8fafc; }
+    .yt-btn:hover { border-color: var(--cyan); }
+
+    .services {
+      margin-top: 48px; padding: 30px; border-radius: 18px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(8, 22, 38, 0.96));
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .services h2 { margin: 0 0 8px; font-size: 26px; }
+    .services > p { margin: 0 0 22px; color: var(--muted); }
+    .offer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .offer {
+      padding: 16px; border-radius: 12px; background: rgba(5, 10, 20, 0.65); border: 1px solid var(--border);
+    }
+    .offer .price { font-size: 24px; font-weight: 900; color: var(--emerald); margin-bottom: 4px; }
+    .offer .title { font-weight: 800; font-size: 15px; margin-bottom: 6px; }
+    .offer .desc { font-size: 13px; color: var(--muted); }
+    footer {
+      margin-top: 44px; padding-top: 22px; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+      color: var(--muted); font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand"><span class="brand-dot"></span> OpsGrid AI</div>
+      <nav class="nav-links">
+        <a class="pill-link" href="https://www.youtube.com/@OpsGridAI" target="_blank" rel="noopener">YouTube @OpsGridAI</a>
+        <a class="pill-link" href="https://hamzaverse778.gumroad.com" target="_blank" rel="noopener">Gumroad Store (13 Kits)</a>
+        <a class="pill-link" href="https://www.fiverr.com/s/Nedo2XZ" target="_blank" rel="noopener">Hire on Fiverr</a>
+        <a class="pill-link" href="mailto:muhammadhamza7094596@gmail.com">Email Us</a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <span class="badge">9/9 COMPILER-VALIDATED • NATIVE N8N 2.49.8 BLUEPRINTS</span>
+      <h1>Production-Hardened <span>n8n Workflows</span> That Don’t Break in Client Production.</h1>
+      <p>Stop importing fragile tutorial JSONs that drop parameters, double-bill leads, or leak webhooks. Every blueprint below includes HTTP 401 auth gates, deterministic idempotency keys, and Error Trigger recovery.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary" href="#templates">Browse 9 Free Blueprints</a>
+        <a class="btn btn-cyan" href="https://hamzaverse778.gumroad.com/l/opsgrid-all-access-vault" target="_blank" rel="noopener">All 10 Systems + $5 VPS Kit ($79)</a>
+        <a class="btn btn-ghost" href="https://www.fiverr.com/s/Nedo2XZ" target="_blank" rel="noopener">Custom Builds / 24h Bug Fix</a>
+      </div>
+    </section>
+
+    <section id="templates">
+      <div class="controls">
+        <div class="filter-group" id="filters">
+          <button class="filter-btn active" data-cat="all">All (9)</button>
+          <button class="filter-btn" data-cat="voice-rag">Voice &amp; RAG</button>
+          <button class="filter-btn" data-cat="sales">Lead Gen &amp; Sales</button>
+          <button class="filter-btn" data-cat="finance">Finance &amp; Audit</button>
+          <button class="filter-btn" data-cat="ops">Self-Hosting &amp; Ops</button>
+        </div>
+        <input id="search" class="search-box" type="search" placeholder="Search workflows (MCP, Vapi, RAG...)" />
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <section class="services">
+      <h2>Need This Deployed, Debugged, or Built Custom for Your Business?</h2>
+      <p>We engineer private self-hosted n8n stacks ($5/mo VPS), 24/7 AI receptionists, and zero-error accounting automations.</p>
+      <div class="offer-grid">
+        <div class="offer">
+          <div class="price">From $75</div>
+          <div class="title">24-Hour n8n Bug Fix &amp; Hardening</div>
+          <div class="desc">Fix broken JSON parsers, webhook 401/500 errors, WhatsApp status loops, and runaway OpenAI token loops.</div>
+        </div>
+        <div class="offer">
+          <div class="price">From $150</div>
+          <div class="title">Custom n8n Workflow Build</div>
+          <div class="desc">Bespoke workflow connecting your CRM, Gmail, Sheets, Airtable, QuickBooks, or Slack with 14-day support.</div>
+        </div>
+        <div class="offer">
+          <div class="price">From $195</div>
+          <div class="title">24/7 Vapi Voice / WhatsApp RAG Bot</div>
+          <div class="desc">Sub-200ms calendar booking + Supabase PGVector 0.78+ anti-hallucination guardrails + zero-duplicate CRM sync.</div>
+        </div>
+        <div class="offer">
+          <div class="price">$79 One-Time</div>
+          <div class="title">Complete All-Access Vault (10 Systems)</div>
+          <div class="desc">All 10 multi-node commercial blueprints + Docker Caddy HTTPS setup + Error Monitor + Nightly Backups.</div>
+        </div>
+      </div>
+      <div class="hero-ctas" style="justify-content: flex-start; margin-top: 22px;">
+        <a class="btn btn-primary" href="https://www.fiverr.com/s/Nedo2XZ" target="_blank" rel="noopener">Order Custom Build on Fiverr</a>
+        <a class="btn btn-cyan" href="https://hamzaverse778.gumroad.com/l/opsgrid-all-access-vault" target="_blank" rel="noopener">Unlock All-Access Vault ($79)</a>
+        <a class="btn btn-ghost" href="mailto:muhammadhamza7094596@gmail.com">Direct Inquiry: muhammadhamza7094596@gmail.com</a>
+      </div>
+    </section>
+
+    <footer>
+      <span>OpsGrid AI — Validated against n8n 2.49.8 core node definitions (`9/9 PASS`).</span>
+      <span>Contact: <a href="mailto:muhammadhamza7094596@gmail.com" style="color: var(--cyan);">muhammadhamza7094596@gmail.com</a></span>
+    </footer>
+  </div>
+
+  <script>
+    const BLUEPRINTS = [
+      {
+        num: "01",
+        folder: "01-ai-lead-responder/",
+        cat: "sales",
+        catLabel: "Lead Gen & Sales",
+        title: "3-Second AI Instant Lead Responder",
+        desc: "Webhook -> Defensive JS parser -> GPT-4o-mini -> instant personalized Gmail reply + Google Sheet row logging.",
+        gumroad: "https://hamzaverse778.gumroad.com/l/free-ai-lead-responder",
+        youtube: "https://www.youtube.com/watch?v=-bJbAf8VBwU"
+      },
+      {
+        num: "02",
+        folder: "02-n8n-mcp-server/",
+        cat: "voice-rag",
+        catLabel: "Voice & RAG",
+        title: "Bearer-Protected n8n MCP Server",
+        desc: "Control local tools, deterministic ROI JS code, and sub-workflows directly from Claude Desktop & ChatGPT.",
+        gumroad: "https://hamzaverse778.gumroad.com/l/free-n8n-mcp-server",
+        youtube: "https://www.youtube.com/watch?v=QpJoDSRGuPs"
+      },
+      {
+        num: "03",
+        folder: "03-whatsapp-rag-agent/",
+        cat: "voice-rag",
+        catLabel: "Voice & RAG",
+        title: "24/7 WhatsApp RAG Receptionist",
+        desc: "Meta Cloud API receptionist that drops read/delivered status pings to eliminate infinite self-reply loops.",
+        gumroad: "https://hamzaverse778.gumroad.com/l/free-whatsapp-rag-agent",
+        youtube: "https://www.youtube.com/watch?v=2xgT6cM-PnM"
+      },
+      {
+        num: "04",
+        folder: "04-vapi-ai-phone-agent/",
+        cat: "voice-rag",
+        catLabel: "Voice & RAG",
+        title: "Sub-200ms Vapi AI Phone Receptionist",
+        desc: "x-vapi-secret HTTP 401 gate + deterministic slot checking + exact toolCallId JSON responses for live calls.",
+        gumroad: "https://hamzaverse778.gumroad.com/l/free-vapi-voice-agent",
+        youtube: "https://www.youtube.com/watch?v=PKV-_KFHpQs"
+      },
+      {
+        num: "05",
+        folder: "05-5-production-crash-fixes/",
+        cat: "ops",
+        catLabel: "Self-Hosting & Ops",
+        title: "5 Production Crash Fixes Bundle",
+        desc: "Webhook 401 auth, status skip, markdown JSON fence stripper, 429/loop cap, and global Error Trigger alerts.",
+        gumroad: "https://hamzaverse778.gumroad.com/l/free-n8n-production-fixes",
+        youtube: "https://www.youtube.com/watch?v=JA-p69GUkKA"
+      },
+      {
+        num: "06",
+        folder: "06-zero-spam-cold-email/",
+        cat: "sales",
+        catLabel: "Lead Gen & Sales",
+        title: "Zero-Spam AI Cold Email System",
+        desc: "Blocks free consumer domains, enforces <110-word copy & spam-phrase rules, and stages safe Gmail Drafts.",
+        gumroad: "https://hamzaverse778.gumroad.com/l/free-ai-cold-email-n8n",
+        youtube: "https://www.youtube.com/watch?v=ziYQuBtFo7A"
+      },
+      {
+        num: "07",
+        folder: "07-supabase-pgvector-rag/",
+        cat: "voice-rag",
+        catLabel: "Voice & RAG",
+        title: "Supabase PGVector Anti-Hallucination RAG",
+        desc: "Persistent Postgres HNSW SQL + strict tenant_id filter + >= 0.78 cosine cutoff with human fallback.",
+        gumroad: "https://hamzaverse778.gumroad.com/l/free-n8n-supabase-rag",
+        youtube: "https://www.youtube.com/watch?v=7rzTkjLTI6A"
+      },
+      {
+        num: "08",
+        folder: "08-ai-invoice-math-audit/",
+        cat: "finance",
+        catLabel: "Finance & Audit",
+        title: "Vision AI Invoice Extractor + Math Audit",
+        desc: "Strips Vision JSON fences, deduplicates vendor:invoice_number, and audits line totals within +/- $0.02.",
+        gumroad: "https://hamzaverse778.gumroad.com/l/free-ai-invoice-extractor",
+        youtube: "https://www.youtube.com/watch?v=BEAnoUBLhqs"
+      },
+      {
+        num: "09",
+        folder: "09-n8n-auto-backup-system/",
+        cat: "ops",
+        catLabel: "Self-Hosting & Ops",
+        title: "Nightly n8n Auto-Backup + Docker Rollback",
+        desc: "Exports all workflows to private GitHub with non-empty safeguard + 1-command tar.gz volume rollback script.",
+        gumroad: "https://hamzaverse778.gumroad.com/l/free-n8n-auto-backup",
+        youtube: "https://www.youtube.com/watch?v=iENvpT2fFHM"
+      }
+    ];
+
+    let activeCat = "all";
+    const grid = document.getElementById("grid");
+    const searchInput = document.getElementById("search");
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = BLUEPRINTS.filter((b) => {
+        const catOk = activeCat === "all" || b.cat === activeCat;
+        const textOk = !q || `${b.title} ${b.desc} ${b.folder} ${b.catLabel}`.toLowerCase().includes(q);
+        return catOk && textOk;
+      });
+      grid.innerHTML = filtered.map((b) => `
+        <article class="card">
+          <div>
+            <div class="card-top">
+              <span class="cat-tag">${b.catLabel}</span>
+              <span class="pass-tag">#${b.num} • VALIDATED</span>
+            </div>
+            <h3 style="margin-top:12px;">${b.title}</h3>
+            <p style="margin-top:8px;">${b.desc}</p>
+            <div class="folder-code" style="margin-top:10px;">📁 ${b.folder}</div>
+          </div>
+          <div class="card-actions">
+            <a class="dl-btn" href="${b.gumroad}" target="_blank" rel="noopener">Free Kit ($0+)</a>
+            <a class="yt-btn" href="${b.youtube}" target="_blank" rel="noopener">Watch Build</a>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    document.getElementById("filters").addEventListener("click", (e) => {
+      if (!e.target.matches("button[data-cat]")) return;
+      activeCat = e.target.dataset.cat;
+      document.querySelectorAll(".filter-btn").forEach((btn) => btn.classList.remove("active"));
+      e.target.classList.add("active");
+      render();
+    });
+
+    searchInput.addEventListener("input", render);
+    render();
+  </script>
+</body>
+</html>
