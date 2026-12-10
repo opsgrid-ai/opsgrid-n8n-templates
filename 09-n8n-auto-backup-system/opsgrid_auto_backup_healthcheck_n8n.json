@@ -1,0 +1,230 @@
+{
+  "name": "OpsGrid AI - Free Nightly n8n Auto-Backup & Healthcheck (v2.49.8)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 3 * * *"
+            }
+          ]
+        }
+      },
+      "id": "bk000001-0001-4000-8000-000000000001",
+      "name": "Nightly 03:00 UTC Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [120, 320]
+    },
+    {
+      "parameters": {
+        "url": "={{ ($env.N8N_BASE_URL || 'http://n8n:5678') + '/api/v1/workflows?limit=250' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-API-KEY",
+              "value": "={{ $env.N8N_PUBLIC_API_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bk000001-0002-4000-8000-000000000002",
+      "name": "1. Export All Workflows via API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [380, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build Deterministic Sanitized JSON Snapshot + Base64 GitHub Payload\nconst res = $input.first().json || {};\nconst rawList = Array.isArray(res.data) ? res.data : [];\nconst cleaned = rawList\n  .map((wf) => ({\n    id: wf.id,\n    name: wf.name,\n    active: Boolean(wf.active),\n    tags: wf.tags || [],\n    nodes: wf.nodes || [],\n    connections: wf.connections || {},\n    settings: wf.settings || {},\n    updatedAt: wf.updatedAt || null\n  }))\n  .sort((a, b) => String(a.id).localeCompare(String(b.id)));\n\nconst dateStamp = new Date().toISOString().slice(0, 10);\nconst backupPath = `backups/n8n-workflows-${dateStamp}.json`;\nconst snapshotObj = {\n  generator: 'OpsGrid-Auto-Backup-v2',\n  backedUpAt: new Date().toISOString(),\n  workflowCount: cleaned.length,\n  activeCount: cleaned.filter((w) => w.active).length,\n  workflows: cleaned\n};\n\nconst snapshotJson = JSON.stringify(snapshotObj, null, 2);\nconst base64Content = Buffer.from(snapshotJson, 'utf8').toString('base64');\n\nreturn [{\n  json: {\n    backup_ok: cleaned.length > 0,\n    dateStamp,\n    backupPath,\n    workflowCount: cleaned.length,\n    activeCount: snapshotObj.activeCount,\n    byteSize: Buffer.byteLength(snapshotJson, 'utf8'),\n    base64Content,\n    commitMessage: `chore(backup): ${cleaned.length} n8n workflows (${dateStamp})`\n  }\n}];"
+      },
+      "id": "bk000001-0003-4000-8000-000000000003",
+      "name": "2. Sanitize & Encode Backup JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [640, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bk-cond-count",
+              "leftValue": "={{ $json.backup_ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "bk000001-0004-4000-8000-000000000004",
+      "name": "3. Verify Non-Empty Export Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [900, 320]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ 'https://api.github.com/repos/' + ($env.GITHUB_BACKUP_REPO || 'owner/n8n-backups') + '/contents/' + $json.backupPath }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.GITHUB_BACKUP_TOKEN }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $json.commitMessage, content: $json.base64Content }) }}",
+        "options": {}
+      },
+      "id": "bk000001-0005-4000-8000-000000000005",
+      "name": "4A. Push Snapshot to Private GitHub",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ALERT_WEBHOOK_URL || 'https://hooks.slack.com/services/REPLACE/ME' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: '[OpsGrid Alert] Nightly n8n backup returned 0 workflows on ' + $json.dateStamp + '. Check N8N_BASE_URL & N8N_PUBLIC_API_KEY.' }) }}",
+        "options": {}
+      },
+      "id": "bk000001-0006-4000-8000-000000000006",
+      "name": "4B. Alert Empty Backup Failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 440]
+    },
+    {
+      "parameters": {},
+      "id": "bk000001-0007-4000-8000-000000000007",
+      "name": "5. Catch Any Failed Workflow",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [120, 620]
+    },
+    {
+      "parameters": {
+        "jsCode": "const err = $input.first().json || {};\nconst wfName = err.workflow?.name || 'Unknown Workflow';\nconst execId = err.execution?.id || 'N/A';\nconst lastNode = err.execution?.lastNodeExecuted || 'Unknown Node';\nconst msg = err.execution?.error?.message || 'No error message captured';\n\nreturn [{\n  json: {\n    alertTitle: `[OpsGrid Backup/Health Alert] ${wfName} failed at ${lastNode}`,\n    executionId: execId,\n    errorMessage: msg,\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "bk000001-0008-4000-8000-000000000008",
+      "name": "Format Global Error Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [380, 620]
+    },
+    {
+      "parameters": {
+        "content": "## OpsGrid AI — Nightly n8n Auto-Backup & Healthcheck (n8n 2.49.8)\n\n1. **Required Docker `.env` Vars:** `N8N_BASE_URL`, `N8N_PUBLIC_API_KEY`, `GITHUB_BACKUP_REPO`, `GITHUB_BACKUP_TOKEN`, `ALERT_WEBHOOK_URL`.\n2. **Zero-Empty-Overwrite Guard:** Node `3. Verify Non-Empty Export Gate` aborts upload & sends an alert if API returns `0` workflows.\n3. **Docker Volume + Safe Update Script:** Run `docker-backup-restore.sh` before any `docker compose pull` upgrade.\n\nCustom n8n VPS Ops & Recovery: https://www.fiverr.com/s/Nedo2XZ",
+        "height": 250,
+        "width": 540,
+        "color": 4
+      },
+      "id": "bk000001-0009-4000-8000-000000000009",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [640, 580]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Nightly 03:00 UTC Trigger": {
+      "main": [
+        [
+          {
+            "node": "1. Export All Workflows via API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Export All Workflows via API": {
+      "main": [
+        [
+          {
+            "node": "2. Sanitize & Encode Backup JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Sanitize & Encode Backup JSON": {
+      "main": [
+        [
+          {
+            "node": "3. Verify Non-Empty Export Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Verify Non-Empty Export Gate": {
+      "main": [
+        [
+          {
+            "node": "4A. Push Snapshot to Private GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "4B. Alert Empty Backup Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Catch Any Failed Workflow": {
+      "main": [
+        [
+          {
+            "node": "Format Global Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "bk000001-0000-4000-8000-000000000099",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
