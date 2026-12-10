@@ -1,0 +1,254 @@
+{
+  "name": "OpsGrid AI - Free Vision AI Invoice Extractor + Math Audit (v2.49.8)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "opsgrid-invoice-audit",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "inv00001-0001-4000-8000-000000000001",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [120, 320],
+      "webhookId": "opsgrid-invoice-audit-v1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verify Secret + Strip LLM Markdown Fences + Validate Invoice Schema\nconst req = $input.first().json;\nconst headers = req.headers || {};\nconst body = req.body || req;\n\nconst receivedSecret = headers['x-webhook-secret'] || headers['X-Webhook-Secret'] || '';\nconst expectedSecret = $env.OPSGRID_WEBHOOK_SECRET || 'CHANGE_ME_32_CHAR_SECRET';\nconst authOk = Boolean(receivedSecret && receivedSecret === expectedSecret);\n\nlet inv = body.invoice || body;\nif (typeof body.raw_vision_json === 'string') {\n  const cleaned = body.raw_vision_json.replace(/```json|```/gi, '').trim();\n  try { inv = JSON.parse(cleaned); } catch { inv = {}; }\n}\n\nconst vendor = String(inv.vendor || 'Unknown Vendor').trim();\nconst invoiceNumber = String(inv.invoice_number || '').trim();\nconst currency = String(inv.currency || 'USD').toUpperCase().trim();\nconst lineItems = Array.isArray(inv.line_items) ? inv.line_items : [];\nconst subtotal = Number(inv.subtotal ?? 0);\nconst tax = Number(inv.tax ?? 0);\nconst total = Number(inv.total ?? 0);\nconst idempotencyKey = `${vendor.toLowerCase().replace(/[^a-z0-9]+/g, '_')}:${invoiceNumber}`;\n\nconst schemaOk = authOk && Boolean(invoiceNumber) && total > 0 && lineItems.length > 0;\n\nreturn [{\n  json: {\n    schema_ok: schemaOk,\n    authOk,\n    vendor,\n    invoiceNumber,\n    currency,\n    lineItems,\n    subtotal,\n    tax,\n    total,\n    idempotencyKey\n  }\n}];"
+      },
+      "id": "inv00001-0002-4000-8000-000000000002",
+      "name": "1. Verify Secret & Parse Invoice JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [380, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "inv-cond-schema",
+              "leftValue": "={{ $json.schema_ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "inv00001-0003-4000-8000-000000000003",
+      "name": "2. Secret & Schema Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [640, 320]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"error\":\"Unauthorized or missing invoice_number / line_items\"}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "inv00001-0004-4000-8000-000000000004",
+      "name": "Reject Unauth or Bad Payload 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [900, 520]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Accounting Math Audit: Line Sum == Subtotal AND Subtotal + Tax == Total (+/- $0.02)\nconst inv = $input.first().json;\nconst linesSum = Number(\n  (inv.lineItems || []).reduce((acc, row) => acc + Number(row.amount ?? (Number(row.qty || 1) * Number(row.unit_price || 0))), 0).toFixed(2)\n);\nconst subtotalDelta = Math.abs(linesSum - inv.subtotal);\nconst totalDelta = Math.abs((inv.subtotal + inv.tax) - inv.total);\nconst mathOk = subtotalDelta <= 0.02 && totalDelta <= 0.02;\n\nreturn [{\n  json: {\n    ...inv,\n    linesSum,\n    subtotalDelta: Number(subtotalDelta.toFixed(2)),\n    totalDelta: Number(totalDelta.toFixed(2)),\n    math_ok: mathOk\n  }\n}];"
+      },
+      "id": "inv00001-0005-4000-8000-000000000005",
+      "name": "3. Accounting Math Cross-Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 240]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "inv-cond-math",
+              "leftValue": "={{ $json.math_ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "inv00001-0006-4000-8000-000000000006",
+      "name": "4. Math Audit Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1160, 240]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ verified: false, flag: 'HUMAN_BOOKKEEPER_REVIEW', idempotencyKey: $json.idempotencyKey, subtotalDelta: $json.subtotalDelta, totalDelta: $json.totalDelta }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "inv00001-0007-4000-8000-000000000007",
+      "name": "Flag For Human Bookkeeper 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1420, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format Accounting-Ready Idempotent Ledger Row\nconst inv = $input.first().json;\nreturn [{\n  json: {\n    verified: true,\n    idempotencyKey: inv.idempotencyKey,\n    vendor: inv.vendor,\n    invoiceNumber: inv.invoiceNumber,\n    currency: inv.currency,\n    subtotal: inv.subtotal,\n    tax: inv.tax,\n    total: inv.total,\n    lineCount: (inv.lineItems || []).length,\n    auditPolicy: 'STRICT_TWO_CENT_RECONCILIATION'\n  }\n}];"
+      },
+      "id": "inv00001-0008-4000-8000-000000000008",
+      "name": "5. Format Accounting Sync JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1420, 160]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "inv00001-0009-4000-8000-000000000009",
+      "name": "Respond Verified Ledger Row 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1680, 160]
+    },
+    {
+      "parameters": {
+        "content": "## OpsGrid AI — Vision AI Invoice Extractor + Math Audit (n8n 2.49.8)\n\n### Stops OCR Typos Before QuickBooks / Xero / Sheets\n1. **Secret + Markdown Strip:** Verifies `OPSGRID_WEBHOOK_SECRET` and strips ```json fences cleanly.\n2. **Two-Way Accounting Audit (`+/- $0.02`):** Sums line items against `subtotal` AND checks `subtotal + tax === total`.\n3. **Human Bookkeeper Escalation:** Any OCR math mismatch flags `HUMAN_BOOKKEEPER_REVIEW` instead of corrupting your ledger.\n\nCustom Accounting & Ops Automations: https://www.fiverr.com/s/Nedo2XZ",
+        "height": 260,
+        "width": 520,
+        "color": 4
+      },
+      "id": "inv00001-0010-4000-8000-000000000010",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [120, 540]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "1. Verify Secret & Parse Invoice JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Verify Secret & Parse Invoice JSON": {
+      "main": [
+        [
+          {
+            "node": "2. Secret & Schema Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Secret & Schema Gate": {
+      "main": [
+        [
+          {
+            "node": "3. Accounting Math Cross-Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject Unauth or Bad Payload 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Accounting Math Cross-Check": {
+      "main": [
+        [
+          {
+            "node": "4. Math Audit Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Math Audit Gate": {
+      "main": [
+        [
+          {
+            "node": "5. Format Accounting Sync JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Flag For Human Bookkeeper 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Format Accounting Sync JSON": {
+      "main": [
+        [
+          {
+            "node": "Respond Verified Ledger Row 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "inv00001-0000-4000-8000-000000000099",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
