@@ -1,0 +1,116 @@
+{
+  "name": "OpsGrid FREE — AI Instant Lead Responder (Auto-Reply + Sheet Logger)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-01",
+      "name": "Catch New Lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "opsgrid-free-lead-responder"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst name = (body.name || body.full_name || body.firstName || 'there').toString().split(' ')[0];\nconst email = (body.email || body.Email || '').toString().trim();\nconst company = (body.company || body.business || body.organization || '').toString().trim();\nconst message = (body.message || body.inquiry || body.notes || '').toString().trim();\n\nif (!email || !email.includes('@')) throw new Error('Missing email');\n\nreturn [{ json: { name, email, company, message, receivedAt: new Date().toISOString() } }];"
+      },
+      "id": "parse-02",
+      "name": "Parse Lead Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"max_tokens\": 200,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a friendly US business assistant. Write a warm, concise (3-4 sentence) auto-reply email acknowledging the lead's inquiry. Address them by first name. Mention their company if provided. End with: Our team will follow up within 24 hours with a personalized plan. Keep it professional but human.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Name: {{ $json.name }}\\nCompany: {{ $json.company || 'Not provided' }}\\nMessage: {{ $json.message || 'General inquiry' }}\"\n    }\n  ]\n}"
+      },
+      "id": "ai-draft-03",
+      "name": "AI Draft Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ai = JSON.parse($input.first().json.choices[0].message.content || $input.first().json.choices[0].message.content);\nconst lead = $('Parse Lead Fields').first().json;\nreturn [{ json: { ...lead, aiReply: typeof ai === 'string' ? ai : ai.reply || ai.message || JSON.stringify(ai) } }];"
+      },
+      "id": "merge-04",
+      "name": "Merge Lead + AI Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Thanks for reaching out{{ $json.company ? ', ' + $json.company : '' }}!",
+        "message": "={{ $json.aiReply }}",
+        "options": {}
+      },
+      "id": "gmail-05",
+      "name": "Send Auto-Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1200, 220]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Leads" },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      },
+      "id": "sheets-06",
+      "name": "Log to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1200, 420]
+    },
+    {
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={\"status\":\"ok\",\"message\":\"Lead received and auto-reply sent to {{ $json.email }}\"}"
+      },
+      "id": "respond-07",
+      "name": "Confirm to Form",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1440, 300]
+    }
+  ],
+  "connections": {
+    "Catch New Lead": {
+      "main": [[{ "node": "Parse Lead Fields", "type": "main", "index": 0 }]]
+    },
+    "Parse Lead Fields": {
+      "main": [[{ "node": "AI Draft Reply", "type": "main", "index": 0 }]]
+    },
+    "AI Draft Reply": {
+      "main": [[{ "node": "Merge Lead + AI Reply", "type": "main", "index": 0 }]]
+    },
+    "Merge Lead + AI Reply": {
+      "main": [[{ "node": "Send Auto-Reply", "type": "main", "index": 0 }, { "node": "Log to Google Sheet", "type": "main", "index": 0 }]]
+    },
+    "Send Auto-Reply": {
+      "main": [[{ "node": "Confirm to Form", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "meta": { "templateCredsSetupCompleted": false, "opsgridPack": "FREE-Lead-Responder-v1" }
+}
