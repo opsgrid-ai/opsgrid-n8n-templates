@@ -1,0 +1,32 @@
+{
+  "type": "function",
+  "async": false,
+  "server": {
+    "url": "https://YOUR-N8N-DOMAIN.com/webhook/vapi-voice-tools",
+    "headers": {
+      "x-vapi-secret": "CHANGE_ME_32_CHAR_SECRET"
+    }
+  },
+  "function": {
+    "name": "book_appointment",
+    "description": "Checks open consultation times or reserves an appointment slot on the clinic calendar while the caller is on the phone.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "customer_name": {
+          "type": "string",
+          "description": "Caller full name"
+        },
+        "preferred_day": {
+          "type": "string",
+          "description": "Requested day e.g. Tuesday"
+        },
+        "slot_time": {
+          "type": "string",
+          "description": "Chosen time e.g. 2:00 PM EST"
+        }
+      },
+      "required": ["customer_name", "preferred_day"]
+    }
+  }
+}
