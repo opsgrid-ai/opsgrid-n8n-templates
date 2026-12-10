@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "opsgrid-n8n-server": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://YOUR-N8N-DOMAIN.com/mcp/opsgrid-mcp-starter",
+        "--header",
+        "Authorization: Bearer YOUR_LONG_RANDOM_SECRET_TOKEN"
+      ]
+    }
+  }
+}
